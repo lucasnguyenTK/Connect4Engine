@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pygame
 
 from board import COLS, ROWS, Board
@@ -6,6 +8,7 @@ CELL = 90
 HOLE_RADIUS = 38
 MARGIN = 60
 FALL_MS = 250
+FONTS = Path(__file__).parent / "fonts"
 
 BOARD_RECT = pygame.Rect(MARGIN, MARGIN, COLS * CELL, ROWS * CELL)
 PANEL_RECT = pygame.Rect(BOARD_RECT.right + 40, MARGIN, 260, BOARD_RECT.height)
@@ -17,6 +20,7 @@ BACKGROUND = pygame.Color("#141B27")
 BOARD_COLOR = pygame.Color("#2F3E50")
 BOARD_LIT = pygame.Color("#40546B")
 PANEL_COLOR = pygame.Color("#1C2635")
+STRIPE_COLOR = pygame.Color("#202D3D")
 MOVE_BOX = pygame.Color("#40546B")
 TEXT = pygame.Color("#E8EDF3")
 MUTED_TEXT = pygame.Color("#8D9BAD")
@@ -99,6 +103,9 @@ def draw_moves(screen, title_font, font, moves):
         turn, player = divmod(index, 2)
         y = header.bottom + 5 + turn * MOVE_ROW_HEIGHT + MOVE_ROW_HEIGHT // 2
         if player == 0:
+            if turn % 2 == 1:  # rows 2, 4, 6...
+                stripe = pygame.Rect(PANEL_RECT.left, y - MOVE_ROW_HEIGHT // 2, PANEL_RECT.width, MOVE_ROW_HEIGHT)
+                pygame.draw.rect(screen, STRIPE_COLOR, stripe)
             draw_text(screen, font, f"{turn + 1}.", MUTED_TEXT, (PANEL_RECT.left + 36, y))
         center = (PANEL_RECT.left + 110 + player * 90, y)
         if index == len(moves) - 1:
@@ -112,8 +119,9 @@ def main():
     pygame.init()
     screen = pygame.display.set_mode(WINDOW_SIZE)
     pygame.display.set_caption("Connect 4")
-    title_font = pygame.font.SysFont("segoeuisemibold", 20)
-    font = pygame.font.SysFont("segoeuisemibold", 16)
+    title_font = pygame.font.Font(FONTS / "Montserrat-Bold.ttf", 18)
+    # Segoe UI can't be shipped with the game, so computers without it use Microsoft's free lookalike.
+    font = pygame.font.Font(pygame.font.match_font("segoeuisemibold") or FONTS / "Selawik-Semibold.ttf", 16)
     images = make_board_image(BOARD_COLOR), make_board_image(BOARD_LIT)
     clock = pygame.time.Clock()
     board = Board()
