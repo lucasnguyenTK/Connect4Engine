@@ -1,0 +1,143 @@
+import pygame
+
+from board import COLS, ROWS, Board
+
+CELL = 90
+HOLE_RADIUS = 38
+MARGIN = 60
+FALL_MS = 250
+
+BOARD_RECT = pygame.Rect(MARGIN, MARGIN, COLS * CELL, ROWS * CELL)
+PANEL_RECT = pygame.Rect(BOARD_RECT.right + 40, MARGIN, 260, BOARD_RECT.height)
+HEADER_HEIGHT = 48
+MOVE_ROW_HEIGHT = 23  # small enough for all 21 rows of a full game
+WINDOW_SIZE = (PANEL_RECT.right + MARGIN, BOARD_RECT.bottom + MARGIN)
+
+BACKGROUND = pygame.Color("#141B27")
+BOARD_COLOR = pygame.Color("#2F3E50")
+BOARD_LIT = pygame.Color("#40546B")
+PANEL_COLOR = pygame.Color("#1C2635")
+MOVE_BOX = pygame.Color("#40546B")
+TEXT = pygame.Color("#E8EDF3")
+MUTED_TEXT = pygame.Color("#8D9BAD")
+PIECES = {"red": pygame.Color("#E76576"), "yellow": pygame.Color("#F4C95D")}
+
+
+def make_board_image(color):
+    """The board with see-through holes, so pieces can fall behind it."""
+    scale = 4  # drawn large then shrunk, which smooths the hole edges
+    image = pygame.Surface((BOARD_RECT.width * scale, BOARD_RECT.height * scale), pygame.SRCALPHA)
+    see_through = (color.r, color.g, color.b, 0)
+    image.fill(see_through)
+    pygame.draw.rect(image, color, image.get_rect(), border_radius=36 * scale)
+    for row in range(ROWS):
+        for col in range(COLS):
+            center = ((col + 0.5) * CELL * scale, (row + 0.5) * CELL * scale)
+            pygame.draw.circle(image, see_through, center, HOLE_RADIUS * scale)
+    return pygame.transform.smoothscale(image, BOARD_RECT.size)
+
+
+def slot_center(row, col):
+    return (BOARD_RECT.left + col * CELL + CELL // 2, BOARD_RECT.bottom - row * CELL - CELL // 2)
+
+
+def column_at(pos):
+    return (pos[0] - BOARD_RECT.left) // CELL if BOARD_RECT.collidepoint(pos) else None
+
+
+def draw_text(screen, font, text, color, center):
+    image = font.render(text, True, color)
+    screen.blit(image, image.get_rect(center=center))
+
+
+def draw_board(screen, images, font, board, hover_col, fall_progress):
+    """fall_progress runs from 0 (just dropped) to 1 (landed) for the newest piece."""
+    newest = None
+    if board.moves:
+        col = board.moves[-1]
+        newest = (max(row for row in range(ROWS) if board.grid[row][col]), col)
+
+    # Slightly larger than the hole, so the board hides the piece's edge.
+    radius = HOLE_RADIUS + 2
+    for row in range(ROWS):
+        for col in range(COLS):
+            if board.grid[row][col] and (row, col) != newest:
+                pygame.draw.circle(screen, PIECES[board.grid[row][col]], slot_center(row, col), radius)
+
+    if hover_col is not None and fall_progress == 1:
+        row = board.landing_row(hover_col)
+        if row is not None:
+            faint = BACKGROUND.lerp(PIECES[board.turn], 0.3)
+            pygame.draw.circle(screen, faint, slot_center(row, hover_col), radius)
+
+    if newest:
+        x, end_y = slot_center(*newest)
+        start_y = BOARD_RECT.top - CELL // 2
+        eased = fall_progress * fall_progress * (3 - 2 * fall_progress)
+        center = (x, start_y + (end_y - start_y) * eased)
+        pygame.draw.aacircle(screen, PIECES[board.grid[newest[0]][newest[1]]], center, radius)
+        pygame.draw.aacircle(screen, "white", center, 5)
+
+    normal, lit = images
+    screen.blit(normal, BOARD_RECT)
+    if hover_col is not None:
+        column = pygame.Rect(hover_col * CELL, 0, CELL, BOARD_RECT.height)
+        screen.blit(lit, (BOARD_RECT.left + column.left, BOARD_RECT.top), column)
+
+    for col in range(COLS):
+        color = TEXT if col == hover_col else MUTED_TEXT
+        draw_text(screen, font, str(col + 1), color, (slot_center(0, col)[0], BOARD_RECT.bottom + 24))
+
+
+def draw_moves(screen, title_font, font, moves):
+    pygame.draw.rect(screen, PANEL_COLOR, PANEL_RECT, border_radius=16)
+    header = pygame.Rect(PANEL_RECT.topleft, (PANEL_RECT.width, HEADER_HEIGHT))
+    draw_text(screen, title_font, "Moves", TEXT, header.center)
+    pygame.draw.line(screen, BOARD_COLOR, header.bottomleft, (header.right - 1, header.bottom))
+
+    for index, col in enumerate(moves):
+        turn, player = divmod(index, 2)
+        y = header.bottom + 5 + turn * MOVE_ROW_HEIGHT + MOVE_ROW_HEIGHT // 2
+        if player == 0:
+            draw_text(screen, font, f"{turn + 1}.", MUTED_TEXT, (PANEL_RECT.left + 36, y))
+        center = (PANEL_RECT.left + 110 + player * 90, y)
+        if index == len(moves) - 1:
+            box = pygame.Rect(0, 0, 32, MOVE_ROW_HEIGHT - 1)
+            box.center = center
+            pygame.draw.rect(screen, MOVE_BOX, box, border_radius=4)
+        draw_text(screen, font, str(col + 1), TEXT, center)
+
+
+def main():
+    pygame.init()
+    screen = pygame.display.set_mode(WINDOW_SIZE)
+    pygame.display.set_caption("Connect 4")
+    title_font = pygame.font.SysFont("segoeuisemibold", 20)
+    font = pygame.font.SysFont("segoeuisemibold", 16)
+    images = make_board_image(BOARD_COLOR), make_board_image(BOARD_LIT)
+    clock = pygame.time.Clock()
+    board = Board()
+    fall_start = -FALL_MS
+
+    while True:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                return
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                col = column_at(event.pos)
+                landed = pygame.time.get_ticks() - fall_start >= FALL_MS
+                if landed and col is not None and board.drop(col) is not None:
+                    fall_start = pygame.time.get_ticks()
+
+        hover_col = column_at(pygame.mouse.get_pos()) if pygame.mouse.get_focused() else None
+        fall_progress = min((pygame.time.get_ticks() - fall_start) / FALL_MS, 1)
+        screen.fill(BACKGROUND)
+        draw_board(screen, images, font, board, hover_col, fall_progress)
+        draw_moves(screen, title_font, font, board.moves)
+        pygame.display.flip()
+        clock.tick(60)
+
+
+if __name__ == "__main__":
+    main()

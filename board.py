@@ -1,0 +1,29 @@
+ROWS = 6
+COLS = 7
+
+
+class Board:
+    """Columns count from 0 on the left, rows from 0 at the bottom."""
+
+    def __init__(self):
+        self.grid = [[None] * COLS for _ in range(ROWS)]
+        self.moves = []  # the column of every drop, in order
+
+    @property
+    def turn(self):
+        return "red" if len(self.moves) % 2 == 0 else "yellow"
+
+    def landing_row(self, col):
+        """The row a piece would land in, or None if the column is full."""
+        for row in range(ROWS):
+            if self.grid[row][col] is None:
+                return row
+        return None
+
+    def drop(self, col):
+        """Drop the current player's piece and return its row, or None if the column is full."""
+        row = self.landing_row(col)
+        if row is not None:
+            self.grid[row][col] = self.turn
+            self.moves.append(col)
+        return row
