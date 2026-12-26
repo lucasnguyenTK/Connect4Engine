@@ -11,7 +11,7 @@ from theme import (
 )
 
 HOLE_RADIUS = 38
-FALL_MS = 250
+FALL_MS = 300
 WIN_LINE_MS = 400
 WIN_LINE_WIDTH = 14
 CARD_DELAY_MS = 500  # time to see the finished line before the card covers it
