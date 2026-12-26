@@ -3,7 +3,7 @@
 import pygame
 
 from theme import (
-    BOARD_LIT, BOARD_RECT, LOST, MUTED_TEXT, PANEL_COLOR, PANEL_RECT, PIECES, TEXT, WON, draw_text,
+    BOARD_LIT, BOARD_RECT, BUTTON_GLOW, LOST, MUTED_TEXT, PANEL_COLOR, PANEL_RECT, PIECES, TEXT, WON, draw_text,
 )
 
 CARD_RECT = pygame.Rect(0, 0, 460, 260)
@@ -27,6 +27,17 @@ def rounded_rect(size, color, border_radius):
 
 def make_button_image(font):
     image = rounded_rect(REMATCH_RECT.size, BOARD_LIT, border_radius=8)
+    draw_text(image, font, "Rematch", TEXT, image.get_rect().center)
+    return image
+
+
+def make_hover_button_image(font):
+    """The Rematch button while the mouse is over it: a bit bigger, fading from a lighter top."""
+    image = rounded_rect(REMATCH_RECT.inflate(10, 4).size, pygame.Color("white"), border_radius=9)
+    fade = pygame.Surface(image.get_size())
+    for y in range(fade.height):
+        fade.fill(BUTTON_GLOW.lerp(BOARD_LIT, y / (fade.height - 1)), (0, y, fade.width, 1))
+    image.blit(fade, (0, 0), special_flags=pygame.BLEND_RGB_MULT)  # colors the button but keeps its rounded corners
     draw_text(image, font, "Rematch", TEXT, image.get_rect().center)
     return image
 

@@ -16,6 +16,7 @@ PANEL_RECT = pygame.Rect(BOARD_RECT.right + 40, MARGIN, 260, BOARD_RECT.height)
 BACKGROUND = pygame.Color("#141B27")
 BOARD_COLOR = pygame.Color("#2F3E50")
 BOARD_LIT = pygame.Color("#40546B")
+BUTTON_GLOW = pygame.Color("#546E8B")  # top of the Rematch button while hovering
 PANEL_COLOR = pygame.Color("#1C2635")
 STRIPE_COLOR = pygame.Color("#202D3D")
 MOVE_BOX = pygame.Color("#40546B")
