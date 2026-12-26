@@ -28,10 +28,10 @@ Once the engine is good enough, I'll use it to review games played by real peopl
 ## Roadmap
 
 ### 1. Game and Board
-- [ ] Set up the board and drop pieces into columns
-- [ ] Block illegal moves
+- [X] Set up the board and drop pieces into columns
+- [X] Block illegal moves
 - [ ] Detect wins (horizontal, vertical, diagonal) and draws
-- [ ] Show the board in a simple Python window
+- [X] Show the board in a simple Python window
 
 ### 2. Simulation
 - [ ] Make a bot that plays random moves, so I have something to beat

@@ -8,6 +8,9 @@ CELL = 90
 HOLE_RADIUS = 38
 MARGIN = 60
 FALL_MS = 250
+WIN_LINE_MS = 500
+WIN_LINE_WIDTH = 14
+DIMMED = 0.4  # how strong the other pieces look after a win; 1 turns dimming off
 FONTS = Path(__file__).parent / "fonts"
 
 BOARD_RECT = pygame.Rect(MARGIN, MARGIN, COLS * CELL, ROWS * CELL)
@@ -54,8 +57,28 @@ def draw_text(screen, font, text, color, center):
     screen.blit(image, image.get_rect(center=center))
 
 
-def draw_board(screen, images, font, board, hover_col, fall_progress):
-    """fall_progress runs from 0 (just dropped) to 1 (landed) for the newest piece."""
+def draw_win_line(screen, start, end):
+    """A thick white line with fully rounded ends."""
+    scale = 3  # drawn large then shrunk, so the line and its ends blend into one smooth shape
+    radius = WIN_LINE_WIDTH / 2
+    area = pygame.Rect(min(start.x, end.x), min(start.y, end.y), abs(start.x - end.x), abs(start.y - end.y))
+    area.inflate_ip(WIN_LINE_WIDTH * 2, WIN_LINE_WIDTH * 2)
+    image = pygame.Surface((area.width * scale, area.height * scale), pygame.SRCALPHA)
+    image.fill((255, 255, 255, 0))
+
+    a, b = (start - area.topleft) * scale, (end - area.topleft) * scale
+    side = (b - a).normalize().rotate(90) * radius * scale
+    pygame.draw.polygon(image, "white", (a + side, b + side, b - side, a - side))
+    for center in (a, b):
+        pygame.draw.circle(image, "white", center, radius * scale)
+    screen.blit(pygame.transform.smoothscale(image, area.size), area)
+
+
+def draw_board(screen, images, font, board, hover_col, fall_progress, win_progress):
+    """fall_progress runs from 0 (just dropped) to 1 (landed) for the newest piece.
+
+    win_progress then runs from 0 to 1 while the winning line is drawn.
+    """
     newest = None
     if board.moves:
         col = board.moves[-1]
@@ -63,10 +86,15 @@ def draw_board(screen, images, font, board, hover_col, fall_progress):
 
     # Slightly larger than the hole, so the board hides the piece's edge.
     radius = HOLE_RADIUS + 2
+    winners = {cell for line in board.winning_lines for cell in line}
+    dimming = 1 - (1 - DIMMED) * win_progress if winners else 1
     for row in range(ROWS):
         for col in range(COLS):
             if board.grid[row][col] and (row, col) != newest:
-                pygame.draw.circle(screen, PIECES[board.grid[row][col]], slot_center(row, col), radius)
+                color = PIECES[board.grid[row][col]]
+                if (row, col) not in winners:
+                    color = BACKGROUND.lerp(color, dimming)
+                pygame.draw.circle(screen, color, slot_center(row, col), radius)
 
     if hover_col is not None and fall_progress == 1:
         row = board.landing_row(hover_col)
@@ -80,13 +108,19 @@ def draw_board(screen, images, font, board, hover_col, fall_progress):
         eased = fall_progress * fall_progress * (3 - 2 * fall_progress)
         center = (x, start_y + (end_y - start_y) * eased)
         pygame.draw.aacircle(screen, PIECES[board.grid[newest[0]][newest[1]]], center, radius)
-        pygame.draw.aacircle(screen, "white", center, 5)
+        if not winners:  # the winning line replaces the dot
+            pygame.draw.aacircle(screen, "white", center, 5)
 
     normal, lit = images
     screen.blit(normal, BOARD_RECT)
     if hover_col is not None:
         column = pygame.Rect(hover_col * CELL, 0, CELL, BOARD_RECT.height)
         screen.blit(lit, (BOARD_RECT.left + column.left, BOARD_RECT.top), column)
+
+    if win_progress > 0:
+        for line in board.winning_lines:
+            start = pygame.Vector2(slot_center(*line[0]))
+            draw_win_line(screen, start, start.lerp(slot_center(*line[-1]), win_progress))
 
     for col in range(COLS):
         color = TEXT if col == hover_col else MUTED_TEXT
@@ -139,9 +173,13 @@ def main():
                     fall_start = pygame.time.get_ticks()
 
         hover_col = column_at(pygame.mouse.get_pos()) if pygame.mouse.get_focused() else None
-        fall_progress = min((pygame.time.get_ticks() - fall_start) / FALL_MS, 1)
+        if board.winning_lines:
+            hover_col = None
+        since_drop = pygame.time.get_ticks() - fall_start
+        fall_progress = min(since_drop / FALL_MS, 1)
+        win_progress = min(max(since_drop - FALL_MS, 0) / WIN_LINE_MS, 1)
         screen.fill(BACKGROUND)
-        draw_board(screen, images, font, board, hover_col, fall_progress)
+        draw_board(screen, images, font, board, hover_col, fall_progress, win_progress)
         draw_moves(screen, title_font, font, board.moves)
         pygame.display.flip()
         clock.tick(60)
