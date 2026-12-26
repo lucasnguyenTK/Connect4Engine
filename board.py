@@ -15,6 +15,14 @@ class Board:
     def turn(self):
         return "red" if len(self.moves) % 2 == 0 else "yellow"
 
+    @property
+    def winner(self):
+        """"red", "yellow", or None if nobody has won."""
+        if not self.winning_lines:
+            return None
+        row, col = self.winning_lines[0][0]
+        return self.grid[row][col]
+
     def landing_row(self, col):
         """The row a piece would land in, or None if the column is full."""
         for row in range(ROWS):

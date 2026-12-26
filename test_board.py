@@ -83,6 +83,17 @@ def test_no_drops_after_a_win():
     assert len(board.moves) == 7
 
 
+def test_winner_is_the_color_that_connected_4():
+    red_wins = (3, 0, 3, 0, 3, 0, 3)
+    yellow_wins = (6, 0, 6, 0, 5, 0, 5, 0)
+    for moves, winner in ((red_wins, "red"), (yellow_wins, "yellow")):
+        board = Board()
+        for col in moves:
+            assert board.winner is None
+            board.drop(col)
+        assert board.winner == winner
+
+
 if __name__ == "__main__":
     test_pieces_stack_from_the_bottom_and_alternate()
     test_full_column_changes_nothing()
@@ -91,4 +102,5 @@ if __name__ == "__main__":
     test_near_misses_do_not_win()
     test_long_and_double_wins_include_every_piece()
     test_no_drops_after_a_win()
+    test_winner_is_the_color_that_connected_4()
     print("All board tests passed")

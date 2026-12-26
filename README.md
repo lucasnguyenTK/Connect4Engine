@@ -30,7 +30,7 @@ Once the engine is good enough, I'll use it to review games played by real peopl
 ### 1. Game and Board
 - [X] Set up the board and drop pieces into columns
 - [X] Block illegal moves
-- [ ] Detect wins (horizontal, vertical, diagonal) and draws
+- [X] Detect wins (horizontal, vertical, diagonal) and draws
 - [X] Show the board in a simple Python window
 
 ### 2. Simulation
