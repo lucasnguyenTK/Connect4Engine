@@ -23,7 +23,10 @@ def test_whole_board_can_be_filled():
     board = Board()
     # An order that never connects 4, so the game doesn't end early.
     for col in [0] * 6 + [1] * 6 + [2] * 6 + [6] + [3] * 6 + [4] * 6 + [5] * 6 + [6] * 5:
+        assert not board.is_draw
         board.drop(col)
+    assert board.is_draw
+    assert board.winner is None
     assert board.winning_lines == []
     assert all(all(row) for row in board.grid)
     assert all(board.landing_row(col) is None for col in range(COLS))
@@ -94,6 +97,15 @@ def test_winner_is_the_color_that_connected_4():
         assert board.winner == winner
 
 
+def test_connecting_4_with_the_last_piece_is_a_win_not_a_draw():
+    board = Board()
+    for col in "054161240250341554663240320325150633462116":
+        board.drop(int(col))
+    assert len(board.moves) == ROWS * COLS
+    assert board.winner == "yellow"
+    assert not board.is_draw
+
+
 if __name__ == "__main__":
     test_pieces_stack_from_the_bottom_and_alternate()
     test_full_column_changes_nothing()
@@ -103,4 +115,5 @@ if __name__ == "__main__":
     test_long_and_double_wins_include_every_piece()
     test_no_drops_after_a_win()
     test_winner_is_the_color_that_connected_4()
+    test_connecting_4_with_the_last_piece_is_a_win_not_a_draw()
     print("All board tests passed")

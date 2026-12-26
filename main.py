@@ -85,27 +85,33 @@ def make_button_image(font):
 
 
 def make_card_image(winner, big_font, button):
-    """The result card: red's half on the left, yellow's on the right."""
+    """The result card: red's half on the left, yellow's on the right. A winner of None is a draw."""
     width, height = CARD_RECT.size
     half = width // 2
     image = pygame.Surface(CARD_RECT.size, pygame.SRCALPHA)
     image.blit(rounded_rect(CARD_RECT.size, BOARD_LIT, border_radius=16), (0, 0))  # a thin edge around the card
     image.blit(rounded_rect((width - 4, height - 4), PANEL_COLOR, border_radius=14), (2, 2))
 
+    if winner is None:
+        draw_text(image, big_font, "Draw", MUTED_TEXT, (half, 36))
+        image.blit(rounded_rect((width - 32, 4), LOST, border_radius=2), (16, CARD_HEADER - 2))
+
     square_y = CARD_HEADER + 66
     for player, left in (("red", 0), ("yellow", half)):
         won = player == winner
         color = WON if won else LOST
-        title = f"{player.capitalize()} {'Won!' if won else 'Lost'}"
-        draw_text(image, big_font, title, WON if won else MUTED_TEXT, (left + half // 2, 36))
-        line = rounded_rect((half - 32, 4), color, border_radius=2)
-        image.blit(line, line.get_rect(center=(left + half // 2, CARD_HEADER)))
+        if winner is not None:
+            title = f"{player.capitalize()} {'Won!' if won else 'Lost'}"
+            draw_text(image, big_font, title, WON if won else MUTED_TEXT, (left + half // 2, 36))
+            line = rounded_rect((half - 32, 4), color, border_radius=2)
+            image.blit(line, line.get_rect(center=(left + half // 2, CARD_HEADER)))
 
         for size, fill, radius in ((88, color, 18), (76, PIECES[player], 12)):  # the outline, then the square
             square = rounded_rect((size, size), fill, border_radius=radius)
             image.blit(square, square.get_rect(center=(left + half // 2, square_y)))
 
-    draw_text(image, big_font, "1-0" if winner == "red" else "0-1", TEXT, (half, square_y))
+    result = {"red": "1-0", "yellow": "0-1", None: "½-½"}[winner]
+    draw_text(image, big_font, result, TEXT, (half, square_y))
     x, y = CLOSE_RECT.centerx - CARD_RECT.left, CLOSE_RECT.centery - CARD_RECT.top
     pygame.draw.aaline(image, MUTED_TEXT, (x - 6, y - 6), (x + 6, y + 6), 3)
     pygame.draw.aaline(image, MUTED_TEXT, (x - 6, y + 6), (x + 6, y - 6), 3)
@@ -215,7 +221,7 @@ def main():
     images = make_board_image(BOARD_COLOR), make_board_image(BOARD_LIT)
     big_font = pygame.font.Font(FONTS / "Montserrat-Bold.ttf", 22)
     button = make_button_image(title_font)
-    cards = {winner: make_card_image(winner, big_font, button) for winner in PIECES}
+    cards = {winner: make_card_image(winner, big_font, button) for winner in ("red", "yellow", None)}
     clock = pygame.time.Clock()
     board = Board()
     fall_start = -FALL_MS
@@ -242,13 +248,14 @@ def main():
                     fall_start = pygame.time.get_ticks()
 
         hover_col = column_at(pygame.mouse.get_pos()) if pygame.mouse.get_focused() else None
-        if board.winning_lines:
+        game_over = board.winner is not None or board.is_draw
+        if game_over:
             hover_col = None
         since_drop = pygame.time.get_ticks() - fall_start
         fall_progress = min(since_drop / FALL_MS, 1)
         win_progress = min(max(since_drop - FALL_MS, 0) / WIN_LINE_MS, 1)
         card_ready = since_drop >= FALL_MS + WIN_LINE_MS + CARD_DELAY_MS
-        card_visible = board.winner is not None and card_ready and not card_closed
+        card_visible = game_over and card_ready and not card_closed
         screen.fill(BACKGROUND)
         draw_board(screen, images, font, board, hover_col, fall_progress, win_progress)
         draw_moves(screen, title_font, font, board.moves)

@@ -23,6 +23,11 @@ class Board:
         row, col = self.winning_lines[0][0]
         return self.grid[row][col]
 
+    @property
+    def is_draw(self):
+        """True if the board is full and nobody has won."""
+        return self.winner is None and len(self.moves) == ROWS * COLS
+
     def landing_row(self, col):
         """The row a piece would land in, or None if the column is full."""
         for row in range(ROWS):
