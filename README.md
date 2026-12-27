@@ -40,6 +40,22 @@ Once the engine is good enough, I'll use it to review games played by real peopl
 - [ ] Save who won, who went first, and every move
 - [ ] Plot win rates by strategy and by opening column
 
+#### How I'm approaching it
+
+I'm splitting the simulation into four small branches. Each one gets merged into `main` only when it works, so `main` always has a playable game.
+
+| Step | Branch | What I'm building | How I know it works |
+|---|---|---|---|
+| 1 | `random-bot` | A bot that plays random moves, and a way to play against it in the window | I can beat it, and it never picks a full column |
+| 2 | `simulate` | Two bots playing a full game, then thousands in a row | 10,000 games finish and the win counts add up |
+| 3 | `save-games` | Saving who won, who went first, and every move | Replaying a saved game gives the same winner |
+| 4 | `win-rate-charts` | Charts of win rates by strategy and by opening column | The charts match the saved counts |
+
+Two rules I'm sticking to:
+
+- **Every bot works the same way: board in, column out.** The window and the simulator can use any bot, so I can add smarter ones later without changing either.
+-**Each bot goes first in half the games.** Going first might be an advantage, so an uneven split could make a bot look better than it is. I'll measure this myself in the simulation. 
+
 ### 3. Engine (Build, Test, Repeat)
 - [ ] Start with simple rules: take a win, block a loss, prefer the center
 - [ ] Look ahead with minimax
