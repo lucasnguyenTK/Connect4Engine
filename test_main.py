@@ -11,6 +11,7 @@ import pygame
 import main
 from board import Board
 from cards import CLOSE_RECT, COMPUTER_RECT, EXIT_RECT, FRIEND_RECT, KEEP_RECT, MENU_RECT, REMATCH_RECT, SIDE_REMATCH_RECT, WATCH_RECT
+from drawing import slot_center
 
 FRAME_MS = 16
 WAIT = 200  # frames; long enough for a bot move, or for the result card to appear
@@ -57,7 +58,7 @@ def play(steps):
 
 
 def column(col):
-    return main.slot_center(0, col)
+    return slot_center(0, col)
 
 
 def test_friend_plays_both_colors_and_the_bot_never_moves():

@@ -1,6 +1,6 @@
 from board import COLS, ROWS, Board
 from bots import random_bot
-from simulate import play_game
+from match import play_game
 
 
 def scripted_bot(cols):
@@ -52,4 +52,4 @@ if __name__ == "__main__":
     test_a_full_board_ends_in_a_draw()
     test_random_games_always_finish_and_replay_to_the_same_result()
     test_a_bot_that_picks_a_full_column_is_an_error()
-    print("All simulation tests passed")
+    print("All match tests passed")
