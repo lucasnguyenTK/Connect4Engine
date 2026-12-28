@@ -3,8 +3,8 @@ import pygame
 from board import COLS, ROWS, Board
 from bots import random_bot
 from cards import (
-    CARD_RECT, CLOSE_RECT, REMATCH_RECT, SIDE_REMATCH_RECT, make_button_image, make_card_image,
-    make_hover_button_image,
+    CARD_RECT, CLOSE_RECT, COMPUTER_RECT, EXIT_RECT, FRIEND_RECT, KEEP_RECT, MENU_RECT, REMATCH_RECT,
+    SIDE_REMATCH_RECT, Button, make_card_image, make_exit_card_image,
 )
 from theme import (
     BACKGROUND, BOARD_COLOR, BOARD_LIT, BOARD_RECT, CELL, FONTS, MARGIN, MOVE_BOX, MUTED_TEXT,
@@ -19,7 +19,8 @@ WIN_LINE_WIDTH = 14
 CARD_DELAY_MS = 500  # time to see the finished line before the card covers it
 CARD_IN_MS = 500  # how long the card takes to fade and slide in
 CARD_SLIDE = 24
-HOVER_MS = 100  # how long the Rematch button takes to grow
+HOVER_MS = 100  # how long a button takes to grow
+DOUBLE_CLICK_MS = 300  # after a button, the board ignores clicks this long, so a double-click can't drop a piece
 DIMMED = 0.4  # how strong the other pieces look after a win; 1 turns dimming off
 
 HEADER_HEIGHT = 48
@@ -144,6 +145,14 @@ def draw_moves(screen, title_font, font, moves):
         draw_text(screen, font, str(col + 1), TEXT, center)
 
 
+def draw_title(screen, font):
+    """The start screen, apart from its buttons."""
+    x = FRIEND_RECT.centerx
+    for index, player in enumerate(("red", "yellow", "red", "yellow")):
+        pygame.draw.aacircle(screen, PIECES[player], (x - 90 + index * 60, 190), 24)
+    draw_text(screen, font, "Connect 4", TEXT, (x, 275))
+
+
 def main():
     pygame.init()
     screen = pygame.display.set_mode(WINDOW_SIZE)
@@ -153,16 +162,26 @@ def main():
     font = pygame.font.Font(pygame.font.match_font("segoeuisemibold") or FONTS / "Selawik-Semibold.ttf", 16)
     images = make_board_image(BOARD_COLOR), make_board_image(BOARD_LIT)
     big_font = pygame.font.Font(FONTS / "Montserrat-Bold.ttf", 22)
-    button = make_button_image(title_font)
-    hover_button = make_hover_button_image(pygame.font.Font(FONTS / "Montserrat-Bold.ttf", 19))
-    cards = {winner: make_card_image(winner, big_font, button) for winner in ("red", "yellow", None)}
+    logo_font = pygame.font.Font(FONTS / "Montserrat-Bold.ttf", 48)
+    button_fonts = title_font, pygame.font.Font(FONTS / "Montserrat-Bold.ttf", 19)
+    friend_button = Button("Play a friend", FRIEND_RECT, *button_fonts)
+    computer_button = Button("Play with Computer", COMPUTER_RECT, *button_fonts)
+    menu_button = Button("Menu", MENU_RECT, *button_fonts)
+    continue_button = Button("Continue", KEEP_RECT, *button_fonts)
+    exit_button = Button("Exit game", EXIT_RECT, *button_fonts)
+    rematch_button = Button("Rematch", REMATCH_RECT, *button_fonts)
+    all_buttons = friend_button, computer_button, menu_button, continue_button, exit_button, rematch_button
+    cards = {winner: make_card_image(winner, big_font, rematch_button.image) for winner in ("red", "yellow", None)}
+    exit_card = make_exit_card_image(big_font, font)
     clock = pygame.time.Clock()
+    view = "menu"  # "menu", "game", or "confirm" while asking before leaving a game
+    bot = None  # picks yellow's moves; None when playing a friend
     board = Board()
     fall_start = -FALL_MS
+    button_clicked_at = -DOUBLE_CLICK_MS
     card_progress = 0  # 0 is hidden, 1 is fully in and clickable
     card_closed = False
-    rematch_rect = None  # where Rematch can be clicked right now
-    hover_progress = 0
+    buttons = []  # the ones that can be clicked right now
     frame_ms = 0
 
     while True:
@@ -171,30 +190,42 @@ def main():
                 pygame.quit()
                 return
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                if rematch_rect and rematch_rect.collidepoint(event.pos):
-                    board = Board()
-                    card_closed = False
-                    rematch_rect = None
-                    # Ignores clicks for a moment, so a double-click doesn't also drop a piece.
-                    fall_start = pygame.time.get_ticks()
+                now = pygame.time.get_ticks()
+                clicked = next((button for button in buttons if button.rect.collidepoint(event.pos)), None)
+                if clicked:
+                    buttons = []
+                    button_clicked_at = now
+                    unfinished = board.moves and board.winner is None and not board.is_draw
+                    if clicked is menu_button and unfinished:
+                        view = "confirm"
+                    elif clicked is continue_button:
+                        view = "game"
+                    else:
+                        board = Board()
+                        card_closed = False
+                        view = "menu" if clicked in (menu_button, exit_button) else "game"
+                        if clicked is friend_button:
+                            bot = None
+                        elif clicked is computer_button:
+                            bot = random_bot
                 elif card_progress == 1 and CLOSE_RECT.collidepoint(event.pos):
                     card_closed = True
-
-                col = column_at(event.pos)
-                landed = pygame.time.get_ticks() - fall_start >= FALL_MS
-                if landed and board.turn == "red" and col is not None and board.drop(col) is not None:
-                    fall_start = pygame.time.get_ticks()
+                elif view == "game" and not (bot and board.turn == "yellow"):
+                    col = column_at(event.pos)
+                    ready = now - fall_start >= FALL_MS and now - button_clicked_at >= DOUBLE_CLICK_MS
+                    if ready and col is not None and board.drop(col) is not None:
+                        fall_start = now
 
         game_over = board.winner is not None or board.is_draw
         bot_ready = pygame.time.get_ticks() - fall_start >= FALL_MS + BOT_PAUSE_MS
-        if board.turn == "yellow" and not game_over and bot_ready:
-            board.drop(random_bot(board))
+        if bot and view == "game" and board.turn == "yellow" and not game_over and bot_ready:
+            board.drop(bot(board))
             fall_start = pygame.time.get_ticks()
 
         mouse = pygame.mouse.get_pos() if pygame.mouse.get_focused() else (-1, -1)
         hover_col = column_at(mouse)
         game_over = board.winner is not None or board.is_draw
-        if game_over or board.turn == "yellow":
+        if game_over or view != "game" or (bot and board.turn == "yellow"):
             hover_col = None
         since_drop = pygame.time.get_ticks() - fall_start
         fall_progress = min(since_drop / FALL_MS, 1)
@@ -203,33 +234,41 @@ def main():
         if game_over and not card_closed:
             card_progress = min(max(since_drop - FALL_MS - WIN_LINE_MS - CARD_DELAY_MS, 0) / CARD_IN_MS, 1)
 
-        if card_closed:
-            rematch_rect = SIDE_REMATCH_RECT
+        rematch_button.rect = SIDE_REMATCH_RECT if card_closed else REMATCH_RECT
+        if view == "menu":
+            buttons = [friend_button, computer_button]
+        elif view == "confirm":
+            buttons = [continue_button, exit_button]
+        elif card_closed or card_progress == 1:
+            buttons = [menu_button, rematch_button]
         else:
-            rematch_rect = REMATCH_RECT if card_progress == 1 else None
-        over_rematch = rematch_rect is not None and rematch_rect.collidepoint(mouse)
+            buttons = [menu_button]
+        hovered = next((button for button in buttons if button.rect.collidepoint(mouse)), None)
         over_close = card_progress == 1 and CLOSE_RECT.collidepoint(mouse)
         step = frame_ms / HOVER_MS
-        hover_progress = min(hover_progress + step, 1) if over_rematch else max(hover_progress - step, 0)
-        cursor = HAND if over_rematch or over_close else ARROW
+        for button in all_buttons:
+            change = step if button is hovered else -step
+            button.hover_progress = min(max(button.hover_progress + change, 0), 1)
+        cursor = HAND if hovered or over_close else ARROW
         if pygame.mouse.get_cursor() != cursor:
             pygame.mouse.set_cursor(cursor)
 
         screen.fill(BACKGROUND)
-        draw_board(screen, images, font, board, hover_col, fall_progress, win_progress)
-        draw_moves(screen, title_font, font, board.moves)
+        if view == "menu":
+            draw_title(screen, logo_font)
+        else:
+            draw_board(screen, images, font, board, hover_col, fall_progress, win_progress)
+            draw_moves(screen, title_font, font, board.moves)
+        if view == "confirm":
+            menu_button.draw(screen)  # still visible, but not clickable
+            screen.blit(exit_card, CARD_RECT)
         if card_progress > 0:
             eased = 1 - (1 - card_progress) ** 2
             card = cards[board.winner]
             card.set_alpha(round(255 * eased))
             screen.blit(card, CARD_RECT.move(0, round(CARD_SLIDE * (1 - eased))))
-        elif card_closed:
-            screen.blit(button, SIDE_REMATCH_RECT)
-        if rematch_rect and hover_progress > 0:
-            size = pygame.Vector2(REMATCH_RECT.size).lerp(hover_button.get_size(), hover_progress)
-            growing = pygame.transform.smoothscale(hover_button, size)
-            growing.set_alpha(round(255 * hover_progress))
-            screen.blit(growing, growing.get_rect(center=rematch_rect.center))
+        for button in buttons:
+            button.draw(screen)
         pygame.display.flip()
         frame_ms = clock.tick(60)
 

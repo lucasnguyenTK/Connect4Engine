@@ -1,4 +1,4 @@
-"""The win, lose and draw card, and the Rematch button."""
+"""The buttons, and the cards that open over the board."""
 
 import pygame
 
@@ -14,6 +14,13 @@ REMATCH_RECT = pygame.Rect(0, 0, 160, 42)
 REMATCH_RECT.midbottom = (CARD_RECT.centerx, CARD_RECT.bottom - 22)
 SIDE_REMATCH_RECT = REMATCH_RECT.copy()
 SIDE_REMATCH_RECT.midtop = (PANEL_RECT.centerx, PANEL_RECT.bottom + 9)
+MENU_RECT = REMATCH_RECT.copy()
+MENU_RECT.midbottom = (PANEL_RECT.centerx, PANEL_RECT.top - 9)
+KEEP_RECT = REMATCH_RECT.move(-95, 0)
+EXIT_RECT = REMATCH_RECT.move(95, 0)
+FRIEND_RECT = pygame.Rect(0, 0, 300, 52)
+FRIEND_RECT.center = ((BOARD_RECT.left + PANEL_RECT.right) // 2, 380)
+COMPUTER_RECT = FRIEND_RECT.move(0, 68)
 
 
 def rounded_rect(size, color, border_radius):
@@ -25,30 +32,61 @@ def rounded_rect(size, color, border_radius):
     return pygame.transform.smoothscale(image, size)
 
 
-def make_button_image(font):
-    image = rounded_rect(REMATCH_RECT.size, BOARD_LIT, border_radius=8)
-    draw_text(image, font, "Rematch", TEXT, image.get_rect().center)
+class Button:
+    """A button that grows and lights up while the mouse is over it."""
+
+    def __init__(self, text, rect, font, hover_font):
+        self.rect = rect
+        self.image = make_button_image(text, rect, font)
+        self.hover_image = make_hover_button_image(text, rect, hover_font)
+        self.hover_progress = 0  # 0 is normal, 1 is fully grown
+
+    def draw(self, screen):
+        screen.blit(self.image, self.rect)
+        if self.hover_progress > 0:
+            size = pygame.Vector2(self.rect.size).lerp(self.hover_image.get_size(), self.hover_progress)
+            growing = pygame.transform.smoothscale(self.hover_image, size)
+            growing.set_alpha(round(255 * self.hover_progress))
+            screen.blit(growing, growing.get_rect(center=self.rect.center))
+
+
+def make_button_image(text, rect, font):
+    image = rounded_rect(rect.size, BOARD_LIT, border_radius=8)
+    draw_text(image, font, text, TEXT, image.get_rect().center)
     return image
 
 
-def make_hover_button_image(font):
-    """The Rematch button while the mouse is over it: a bit bigger, fading from a lighter top."""
-    image = rounded_rect(REMATCH_RECT.inflate(10, 4).size, pygame.Color("white"), border_radius=9)
+def make_hover_button_image(text, rect, font):
+    """The button while the mouse is over it: a bit bigger, fading from a lighter top."""
+    image = rounded_rect(rect.inflate(10, 4).size, pygame.Color("white"), border_radius=9)
     fade = pygame.Surface(image.get_size())
     for y in range(fade.height):
         fade.fill(BUTTON_GLOW.lerp(BOARD_LIT, y / (fade.height - 1)), (0, y, fade.width, 1))
     image.blit(fade, (0, 0), special_flags=pygame.BLEND_RGB_MULT)  # colors the button but keeps its rounded corners
-    draw_text(image, font, "Rematch", TEXT, image.get_rect().center)
+    draw_text(image, font, text, TEXT, image.get_rect().center)
+    return image
+
+
+def make_blank_card_image():
+    width, height = CARD_RECT.size
+    image = pygame.Surface(CARD_RECT.size, pygame.SRCALPHA)
+    image.blit(rounded_rect(CARD_RECT.size, BOARD_LIT, border_radius=16), (0, 0))  # a thin edge around the card
+    image.blit(rounded_rect((width - 4, height - 4), PANEL_COLOR, border_radius=14), (2, 2))
+    return image
+
+
+def make_exit_card_image(big_font, font):
+    image = make_blank_card_image()
+    draw_text(image, big_font, "Exit game?", TEXT, (CARD_RECT.width // 2, 70))
+    draw_text(image, font, "This game won't be saved.", MUTED_TEXT, (CARD_RECT.width // 2, 116))
     return image
 
 
 def make_card_image(winner, big_font, button):
     """The result card: red's half on the left, yellow's on the right. A winner of None is a draw."""
-    width, height = CARD_RECT.size
+    width = CARD_RECT.width
     half = width // 2
-    image = pygame.Surface(CARD_RECT.size, pygame.SRCALPHA)
-    image.blit(rounded_rect(CARD_RECT.size, BOARD_LIT, border_radius=16), (0, 0))  # a thin edge around the card
-    image.blit(rounded_rect((width - 4, height - 4), PANEL_COLOR, border_radius=14), (2, 2))
+    image = make_blank_card_image()
 
     if winner is None:
         draw_text(image, big_font, "Draw", MUTED_TEXT, (half, 36))
