@@ -10,7 +10,7 @@ import pygame
 
 import main
 from board import Board
-from cards import CLOSE_RECT, COMPUTER_RECT, EXIT_RECT, FRIEND_RECT, KEEP_RECT, MENU_RECT, REMATCH_RECT, SIDE_REMATCH_RECT
+from cards import CLOSE_RECT, COMPUTER_RECT, EXIT_RECT, FRIEND_RECT, KEEP_RECT, MENU_RECT, REMATCH_RECT, SIDE_REMATCH_RECT, WATCH_RECT
 
 FRAME_MS = 16
 WAIT = 200  # frames; long enough for a bot move, or for the result card to appear
@@ -182,6 +182,27 @@ def test_rematch_keeps_the_mode_from_the_card_and_the_side():
     play(steps)
 
 
+def test_two_bots_play_full_games_and_ignore_your_clicks():
+    red_wins = [3, 0, 3, 0, 3, 0, 3]
+
+    def steps(boards):
+        yield WATCH_RECT.center
+        yield 20
+        assert boards[-1].moves == []  # red pauses before the first move too
+        for _ in range(2):
+            for _ in range(60):  # about 8 seconds
+                yield column(6)
+                yield 8
+            assert boards[-1].moves == red_wins
+            assert boards[-1].winner == "red"
+            yield REMATCH_RECT.center
+            yield 1
+            assert boards[-1].moves == []
+
+    with patch.object(main, "random_bot", lambda board: red_wins[len(board.moves)]):
+        play(steps)
+
+
 if __name__ == "__main__":
     test_friend_plays_both_colors_and_the_bot_never_moves()
     test_computer_answers_each_move_and_ignores_clicks_on_its_turn()
@@ -190,4 +211,5 @@ if __name__ == "__main__":
     test_exit_drops_the_game_and_the_other_mode_can_be_picked()
     test_menu_does_not_ask_when_there_is_nothing_to_lose()
     test_rematch_keeps_the_mode_from_the_card_and_the_side()
+    test_two_bots_play_full_games_and_ignore_your_clicks()
     print("All window tests passed")

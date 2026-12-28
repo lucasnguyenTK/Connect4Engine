@@ -21,6 +21,7 @@ EXIT_RECT = REMATCH_RECT.move(95, 0)
 FRIEND_RECT = pygame.Rect(0, 0, 300, 52)
 FRIEND_RECT.center = ((BOARD_RECT.left + PANEL_RECT.right) // 2, 380)
 COMPUTER_RECT = FRIEND_RECT.move(0, 68)
+WATCH_RECT = COMPUTER_RECT.move(0, 68)
 
 
 def rounded_rect(size, color, border_radius):
