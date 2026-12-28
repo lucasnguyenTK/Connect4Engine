@@ -1,6 +1,7 @@
 import pygame
 
 from board import COLS, ROWS, Board
+from bots import random_bot
 from cards import (
     CARD_RECT, CLOSE_RECT, REMATCH_RECT, SIDE_REMATCH_RECT, make_button_image, make_card_image,
     make_hover_button_image,
@@ -12,6 +13,7 @@ from theme import (
 
 HOLE_RADIUS = 38
 FALL_MS = 300
+BOT_PAUSE_MS = 500  # how long the bot waits after your piece lands
 WIN_LINE_MS = 400
 WIN_LINE_WIDTH = 14
 CARD_DELAY_MS = 500  # time to see the finished line before the card covers it
@@ -180,13 +182,19 @@ def main():
 
                 col = column_at(event.pos)
                 landed = pygame.time.get_ticks() - fall_start >= FALL_MS
-                if landed and col is not None and board.drop(col) is not None:
+                if landed and board.turn == "red" and col is not None and board.drop(col) is not None:
                     fall_start = pygame.time.get_ticks()
+
+        game_over = board.winner is not None or board.is_draw
+        bot_ready = pygame.time.get_ticks() - fall_start >= FALL_MS + BOT_PAUSE_MS
+        if board.turn == "yellow" and not game_over and bot_ready:
+            board.drop(random_bot(board))
+            fall_start = pygame.time.get_ticks()
 
         mouse = pygame.mouse.get_pos() if pygame.mouse.get_focused() else (-1, -1)
         hover_col = column_at(mouse)
         game_over = board.winner is not None or board.is_draw
-        if game_over:
+        if game_over or board.turn == "yellow":
             hover_col = None
         since_drop = pygame.time.get_ticks() - fall_start
         fall_progress = min(since_drop / FALL_MS, 1)
